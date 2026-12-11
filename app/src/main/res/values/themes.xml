@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.DroidBridge" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#FF141414</item>
+        <item name="android:navigationBarColor">#FF18181A</item>
+        <item name="android:windowBackground">#FF141414</item>
+    </style>
+</resources>

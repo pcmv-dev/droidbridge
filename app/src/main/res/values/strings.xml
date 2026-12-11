@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">DroidBridge</string>
+    <string name="device_admin_label">DroidBridge Screen Control</string>
+    <string name="device_admin_desc">Allows Home Assistant automations to lock/sleep the screen remotely.</string>
+</resources>
