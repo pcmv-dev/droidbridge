@@ -98,6 +98,11 @@ class HaWebSocketClient(
         sock.send(payload)
     }
 
+    fun sendCleanupEntities(exposedControls: Set<String>): Boolean {
+        val sock = activeSocket ?: return false
+        return sock.send(ProtocolCodec.encodeCleanupEntities(exposedControls))
+    }
+
     private suspend fun runLoop() {
         var backoffMs = 2_000L
         var candidateIdx = 0

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import com.droidbridge.app.model.BridgeConfig
+import com.droidbridge.app.model.ExposedControl
 import com.droidbridge.app.model.PairingPayload
 import com.droidbridge.app.model.TransportMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,11 @@ class ConfigStore(context: Context) {
         val defaultId = normalizeDeviceId(Build.MODEL)
         val storedId = prefs.getString(KEY_DEVICE_ID, defaultId).orEmpty()
         val storedName = prefs.getString(KEY_DEVICE_NAME, Build.MODEL ?: "Android Panel").orEmpty()
+        val storedExposed = if (prefs.contains(KEY_EXPOSED_CONTROLS)) {
+            prefs.getStringSet(KEY_EXPOSED_CONTROLS, emptySet()).orEmpty().toSet()
+        } else {
+            ExposedControl.ALL_KEYS
+        }
 
         return BridgeConfig(
             deviceId = storedId,
@@ -46,6 +52,7 @@ class ConfigStore(context: Context) {
             localHttpPort = prefs.getInt(KEY_LOCAL_HTTP_PORT, 8771),
             localHttpToken = httpToken,
             autoStartOnBoot = prefs.getBoolean(KEY_AUTO_START, true),
+            exposedControls = storedExposed,
         )
     }
 
@@ -69,6 +76,7 @@ class ConfigStore(context: Context) {
             .putInt(KEY_LOCAL_HTTP_PORT, next.localHttpPort)
             .putString(KEY_LOCAL_HTTP_TOKEN, next.localHttpToken.trim())
             .putBoolean(KEY_AUTO_START, next.autoStartOnBoot)
+            .putStringSet(KEY_EXPOSED_CONTROLS, next.exposedControls.toSet())
             .apply()
         _config.value = next
         return next
@@ -99,6 +107,7 @@ class ConfigStore(context: Context) {
         private const val KEY_LOCAL_HTTP_PORT = "local_http_port"
         private const val KEY_LOCAL_HTTP_TOKEN = "local_http_token"
         private const val KEY_AUTO_START = "auto_start"
+        private const val KEY_EXPOSED_CONTROLS = "exposed_controls"
 
         fun normalizeDeviceId(raw: String?): String {
             return (raw ?: "")

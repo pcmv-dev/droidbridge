@@ -51,6 +51,7 @@ object ProtocolCodec {
         obj.put("app_version", meta.appVersion)
         obj.put("transport", activeTransport.wireValue)
         obj.put("capabilities", JSONObject(capabilities))
+        obj.put("exposed_controls", JSONArray(config.exposedControls.sorted()))
         return obj.toString()
     }
 
@@ -91,6 +92,14 @@ object ProtocolCodec {
         obj.put("permissions", JSONObject(snapshot.permissions.toWireMap()))
         obj.put("permission_problem", snapshot.permissions.hasProblem)
         obj.put("last_command", lastCommand ?: JSONObject.NULL)
+        obj.put("exposed_controls", JSONArray(config.exposedControls.sorted()))
+        return obj.toString()
+    }
+
+    fun encodeCleanupEntities(exposedControls: Set<String>): String {
+        val obj = JSONObject()
+        obj.put("type", "cleanup_entities")
+        obj.put("exposed_controls", JSONArray(exposedControls.sorted()))
         return obj.toString()
     }
 

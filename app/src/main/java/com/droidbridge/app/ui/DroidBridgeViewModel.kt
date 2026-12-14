@@ -128,6 +128,33 @@ class DroidBridgeViewModel(application: Application) : AndroidViewModel(applicat
         runtime.updateConfig { it.copy(localHttpEnabled = enabled) }
     }
 
+    fun toggleExposedControl(controlKey: String, enabled: Boolean) {
+        val current = runtime.config.value.exposedControls.toMutableSet()
+        if (enabled) current.add(controlKey) else current.remove(controlKey)
+        runtime.updateExposedControls(current)
+    }
+
+    fun applyExposedPreset(keys: Set<String>) {
+        runtime.updateExposedControls(keys)
+    }
+
+    fun requestHaEntityCleanup() {
+        runtime.requestHaEntityCleanup()
+    }
+
+    fun loadInstalledLauncherApps(): List<Pair<String, String>> {
+        val pm = getApplication<Application>().packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, 0)
+            .mapNotNull { info ->
+                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
+                label to pkg
+            }
+            .distinctBy { it.second }
+            .sortedBy { it.first.lowercase() }
+    }
+
     fun saveSettings(updated: BridgeConfig) {
         runtime.updateConfig { updated }
     }

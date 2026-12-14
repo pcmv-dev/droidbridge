@@ -24,6 +24,48 @@ data class DeviceMeta(
     val appVersion: String,
 )
 
+object ExposedControl {
+    const val SCREEN = "screen"
+    const val BLACKOUT = "blackout"
+    const val KEEP_AWAKE = "keep_awake"
+    const val AUTO_BRIGHTNESS = "auto_brightness"
+    const val DND = "dnd"
+    const val BRIGHTNESS = "brightness"
+    const val MEDIA_VOLUME = "media_volume"
+    const val SCREEN_TIMEOUT = "screen_timeout"
+    const val APP_LAUNCH = "app_launch"
+    const val TRANSPORT_MODE = "transport_mode"
+
+    val ALL_KEYS: Set<String> = linkedSetOf(
+        SCREEN,
+        BLACKOUT,
+        KEEP_AWAKE,
+        AUTO_BRIGHTNESS,
+        DND,
+        BRIGHTNESS,
+        MEDIA_VOLUME,
+        SCREEN_TIMEOUT,
+        APP_LAUNCH,
+        TRANSPORT_MODE,
+    )
+
+    val WALL_PANEL_KEYS: Set<String> = linkedSetOf(
+        SCREEN,
+        BLACKOUT,
+        KEEP_AWAKE,
+        AUTO_BRIGHTNESS,
+        BRIGHTNESS,
+        SCREEN_TIMEOUT,
+        APP_LAUNCH,
+        TRANSPORT_MODE,
+    )
+
+    val MINIMAL_KEYS: Set<String> = linkedSetOf(
+        SCREEN,
+        TRANSPORT_MODE,
+    )
+}
+
 data class BridgeConfig(
     val deviceId: String = "",
     val deviceName: String = "",
@@ -37,6 +79,7 @@ data class BridgeConfig(
     val localHttpPort: Int = 8771,
     val localHttpToken: String = "",
     val autoStartOnBoot: Boolean = true,
+    val exposedControls: Set<String> = ExposedControl.ALL_KEYS,
 ) {
     val allowedSsids: List<String>
         get() = allowedSsidsCsv

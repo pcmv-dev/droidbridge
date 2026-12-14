@@ -17,6 +17,7 @@ import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import com.droidbridge.app.R
 import com.droidbridge.app.data.ConfigStore
+import com.droidbridge.app.model.ExposedControl
 import com.droidbridge.app.model.TransportMode
 import com.droidbridge.app.net.CommandExecutionResult
 import kotlinx.coroutines.CompletableDeferred
@@ -45,6 +46,10 @@ class DeviceController(
     private var ttsReadyDeferred: CompletableDeferred<Boolean>? = null
 
     suspend fun execute(action: String, params: Map<String, Any?>): CommandExecutionResult {
+        val controlKey = controlKeyForAction(action)
+        if (controlKey != null && controlKey !in configStore.current.exposedControls) {
+            return CommandExecutionResult(false, "Control '$controlKey' is disabled on device")
+        }
         return when (action) {
             "screen_wake" -> {
                 val launchPinned = asBool(params["launch_pinned"], default = true)
@@ -152,7 +157,8 @@ class DeviceController(
             "set_transport_mode" -> {
                 val mode = TransportMode.fromWire(params["mode"] as? String)
                 configStore.update { it.copy(transportMode = mode) }
-                onReconnectRequested()
+                // Defer reconnect briefly so cmd_ack is sent before the socket closes.
+                Handler(Looper.getMainLooper()).postDelayed({ onReconnectRequested() }, 250L)
                 CommandExecutionResult(true)
             }
 
@@ -327,6 +333,20 @@ class DeviceController(
     }
 
     companion object {
+        private fun controlKeyForAction(action: String): String? = when (action) {
+            "screen_wake", "screen_sleep" -> ExposedControl.SCREEN
+            "set_blackout" -> ExposedControl.BLACKOUT
+            "set_keep_awake" -> ExposedControl.KEEP_AWAKE
+            "set_auto_brightness" -> ExposedControl.AUTO_BRIGHTNESS
+            "set_dnd" -> ExposedControl.DND
+            "set_brightness" -> ExposedControl.BRIGHTNESS
+            "set_media_volume" -> ExposedControl.MEDIA_VOLUME
+            "set_screen_timeout" -> ExposedControl.SCREEN_TIMEOUT
+            "launch_app" -> ExposedControl.APP_LAUNCH
+            "set_transport_mode" -> ExposedControl.TRANSPORT_MODE
+            else -> null
+        }
+
         private fun asBool(value: Any?, default: Boolean): Boolean {
             return when (value) {
                 is Boolean -> value

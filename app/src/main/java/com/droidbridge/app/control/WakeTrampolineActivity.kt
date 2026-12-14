@@ -2,10 +2,13 @@ package com.droidbridge.app.control
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.view.WindowManager
 
@@ -55,6 +58,18 @@ class WakeTrampolineActivity : Activity() {
         const val EXTRA_LAUNCH_PACKAGE = "launch_package"
 
         fun wakeAndOptionallyLaunch(context: Context, launchPackage: String?) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            val previousFilter = if (nm != null &&
+                nm.isNotificationPolicyAccessGranted &&
+                nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+            ) {
+                val prev = nm.currentInterruptionFilter
+                runCatching { nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL) }
+                prev
+            } else {
+                null
+            }
+
             val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             @Suppress("DEPRECATION")
             val wl = pm?.newWakeLock(
@@ -62,6 +77,19 @@ class WakeTrampolineActivity : Activity() {
                 "droidbridge:wake_trampoline",
             )
             wl?.acquire(2500L)
+
+            if (previousFilter != null && nm != null) {
+                Handler(Looper.getMainLooper()).postDelayed(
+                    {
+                        if (nm.isNotificationPolicyAccessGranted &&
+                            nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
+                        ) {
+                            runCatching { nm.setInterruptionFilter(previousFilter) }
+                        }
+                    },
+                    1200L,
+                )
+            }
 
             val intent = Intent(context, WakeTrampolineActivity::class.java).apply {
                 addFlags(
@@ -73,7 +101,7 @@ class WakeTrampolineActivity : Activity() {
                     putExtra(EXTRA_LAUNCH_PACKAGE, launchPackage.trim())
                 }
             }
-            context.startActivity(intent)
+            runCatching { context.startActivity(intent) }
         }
     }
 }

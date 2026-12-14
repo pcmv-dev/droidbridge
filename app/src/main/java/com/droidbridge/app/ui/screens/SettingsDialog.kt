@@ -2,6 +2,7 @@ package com.droidbridge.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,8 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +55,7 @@ import com.droidbridge.app.ui.theme.DbColors
 @Composable
 fun SettingsDialog(
     initialConfig: BridgeConfig,
+    installedApps: List<Pair<String, String>> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (BridgeConfig) -> Unit,
 ) {
@@ -207,6 +211,31 @@ fun SettingsDialog(
                     "HomeWiFi,HomeWiFi5G",
                 )
                 SettingsField("Pinned Panel App Package", pinnedApp, { pinnedApp = it }, "net.oxog.phonebox.deskpanel")
+                if (installedApps.isNotEmpty()) {
+                    var appMenuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(
+                            onClick = { appMenuExpanded = true },
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text("Pick Installed App")
+                        }
+                        DropdownMenu(
+                            expanded = appMenuExpanded,
+                            onDismissRequest = { appMenuExpanded = false },
+                        ) {
+                            installedApps.forEach { (label, pkg) ->
+                                DropdownMenuItem(
+                                    text = { Text("$label ($pkg)") },
+                                    onClick = {
+                                        pinnedApp = pkg
+                                        appMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(

@@ -34,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -111,7 +112,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class NavTab(val label: String, val icon: ImageVector) {
-    DASHBOARD("Dashboard", Icons.Rounded.Dashboard),
+    DASHBOARD("Status", Icons.Rounded.Dashboard),
     CONTROLS("Controls", Icons.Rounded.Tune),
     LOG("Log", Icons.Rounded.ReceiptLong),
 }
@@ -189,24 +190,18 @@ private fun DroidBridgeApp(
                 NavTab.DASHBOARD -> DashboardScreen(
                     state = state,
                     onSelectTransportMode = viewModel::setTransportMode,
-                    onToggleScreen = viewModel::toggleScreen,
-                    onToggleBlackout = viewModel::toggleBlackout,
-                    onToggleKeepAwake = viewModel::toggleKeepAwake,
-                    onToggleDnd = viewModel::toggleDnd,
-                    onBrightnessCommitted = viewModel::setBrightness,
-                    onVolumeCommitted = viewModel::setMediaVolume,
+                    onReconnect = viewModel::reconnectNow,
+                    onRefreshStatus = viewModel::refresh,
                     onFixPermissions = { selectedTab = 1 },
                 )
 
                 NavTab.CONTROLS -> ControlsScreen(
                     state = state,
-                    onWakeAndLaunch = viewModel::wakeAndLaunch,
-                    onSleepScreen = viewModel::sleepScreen,
-                    onRelaunchPinned = viewModel::relaunchPinned,
+                    onToggleExposedControl = viewModel::toggleExposedControl,
+                    onApplyPreset = viewModel::applyExposedPreset,
+                    onCleanupHaEntities = viewModel::requestHaEntityCleanup,
                     onTestChime = viewModel::testChime,
                     onTestTts = viewModel::testTts,
-                    onAutoBrightnessToggle = viewModel::setAutoBrightness,
-                    onSelectScreenTimeout = viewModel::setScreenTimeout,
                     onLocalHttpToggle = viewModel::setLocalHttpEnabled,
                     onGrantDeviceAdmin = { onLaunchIntent(viewModel.requestDeviceAdminIntent()) },
                     onGrantWriteSettings = { onLaunchIntent(viewModel.openWriteSettingsIntent()) },
@@ -226,8 +221,10 @@ private fun DroidBridgeApp(
     }
 
     if (showSettings) {
+        val installedApps = remember { viewModel.loadInstalledLauncherApps() }
         SettingsDialog(
             initialConfig = state.config,
+            installedApps = installedApps,
             onDismiss = { showSettings = false },
             onSave = viewModel::saveSettings,
         )

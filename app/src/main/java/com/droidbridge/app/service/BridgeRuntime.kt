@@ -159,6 +159,18 @@ class BridgeRuntime private constructor(context: Context) {
         reconnectNow()
     }
 
+    fun updateExposedControls(nextControls: Set<String>) {
+        val updated = configStore.update { it.copy(exposedControls = nextControls) }
+        val sent = wsClient.sendCleanupEntities(updated.exposedControls)
+        appendLog("•", "exposed_controls (${updated.exposedControls.size})", sent, if (sent) "synced to HA" else "offline")
+    }
+
+    fun requestHaEntityCleanup() {
+        val exposed = configStore.current.exposedControls
+        val sent = wsClient.sendCleanupEntities(exposed)
+        appendLog("•", "cleanup_entities", sent, if (sent) "${exposed.size} exposed" else "offline")
+    }
+
     fun applyPairing(payload: PairingPayload) {
         configStore.applyPairing(payload)
         appendLog("•", "paired (${payload.deviceId})", true, payload.localUrl ?: payload.remoteUrl)

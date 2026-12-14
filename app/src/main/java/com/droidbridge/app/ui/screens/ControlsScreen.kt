@@ -20,15 +20,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Launch
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,20 +44,28 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.droidbridge.app.model.ExposedControl
 import com.droidbridge.app.ui.DroidBridgeUiState
 import com.droidbridge.app.ui.theme.DbColors
+
+private data class ControlSpec(
+    val key: String,
+    val title: String,
+    val statusText: String,
+    val permissionOk: Boolean = true,
+    val permissionLabel: String? = null,
+    val onGrantPermission: (() -> Unit)? = null,
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ControlsScreen(
     state: DroidBridgeUiState,
-    onWakeAndLaunch: () -> Unit,
-    onSleepScreen: () -> Unit,
-    onRelaunchPinned: () -> Unit,
+    onToggleExposedControl: (String, Boolean) -> Unit,
+    onApplyPreset: (Set<String>) -> Unit,
+    onCleanupHaEntities: () -> Unit,
     onTestChime: () -> Unit,
     onTestTts: () -> Unit,
-    onAutoBrightnessToggle: (Boolean) -> Unit,
-    onSelectScreenTimeout: (Int) -> Unit,
     onLocalHttpToggle: (Boolean) -> Unit,
     onGrantDeviceAdmin: () -> Unit,
     onGrantWriteSettings: () -> Unit,
@@ -72,7 +79,82 @@ fun ControlsScreen(
     val scroll = rememberScrollState()
     val clipboard = LocalClipboardManager.current
     val perms = state.snapshot.permissions
+    val snap = state.snapshot
     val cfg = state.config
+
+    val controls = listOf(
+        ControlSpec(
+            key = ExposedControl.SCREEN,
+            title = "Screen Power (Wake & Sleep)",
+            statusText = if (snap.screenOn) "Screen On" else "Screen Off",
+            permissionOk = perms.deviceAdmin,
+            permissionLabel = "Device Admin",
+            onGrantPermission = onGrantDeviceAdmin,
+        ),
+        ControlSpec(
+            key = ExposedControl.BLACKOUT,
+            title = "Blackout Overlay",
+            statusText = if (snap.blackout) "Active" else "Off",
+            permissionOk = perms.overlay,
+            permissionLabel = "Overlay",
+            onGrantPermission = onGrantOverlay,
+        ),
+        ControlSpec(
+            key = ExposedControl.KEEP_AWAKE,
+            title = "Keep Awake",
+            statusText = if (snap.keepAwake) "Active" else "Off",
+            permissionOk = perms.overlay,
+            permissionLabel = "Overlay",
+            onGrantPermission = onGrantOverlay,
+        ),
+        ControlSpec(
+            key = ExposedControl.DND,
+            title = "Do Not Disturb",
+            statusText = if (snap.dnd) "On" else "Off",
+            permissionOk = perms.dndPolicy,
+            permissionLabel = "DND Access",
+            onGrantPermission = onGrantDndPolicy,
+        ),
+        ControlSpec(
+            key = ExposedControl.BRIGHTNESS,
+            title = "Brightness",
+            statusText = "${snap.brightness}%",
+            permissionOk = perms.writeSettings,
+            permissionLabel = "Write Settings",
+            onGrantPermission = onGrantWriteSettings,
+        ),
+        ControlSpec(
+            key = ExposedControl.AUTO_BRIGHTNESS,
+            title = "Auto Brightness",
+            statusText = if (snap.autoBrightness) "On" else "Off",
+            permissionOk = perms.writeSettings,
+            permissionLabel = "Write Settings",
+            onGrantPermission = onGrantWriteSettings,
+        ),
+        ControlSpec(
+            key = ExposedControl.MEDIA_VOLUME,
+            title = "Media Volume",
+            statusText = "${snap.mediaVolume}%",
+        ),
+        ControlSpec(
+            key = ExposedControl.SCREEN_TIMEOUT,
+            title = "Screen Timeout",
+            statusText = "${snap.screenTimeoutS}s",
+            permissionOk = perms.writeSettings,
+            permissionLabel = "Write Settings",
+            onGrantPermission = onGrantWriteSettings,
+        ),
+        ControlSpec(
+            key = ExposedControl.APP_LAUNCH,
+            title = "Pinned App Launch",
+            statusText = cfg.pinnedAppPackage.ifBlank { "Not set" },
+        ),
+        ControlSpec(
+            key = ExposedControl.TRANSPORT_MODE,
+            title = "Transport Mode",
+            statusText = cfg.transportMode.label,
+        ),
+    )
 
     Column(
         modifier = modifier
@@ -81,59 +163,106 @@ fun ControlsScreen(
             .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Panel Actions Card
-        SectionCard(title = "Panel Actions") {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ActionButton("Wake & Launch", Icons.Rounded.WbSunny, primary = true, onClick = onWakeAndLaunch)
-                ActionButton("Sleep Screen", Icons.Rounded.Bedtime, primary = false, onClick = onSleepScreen)
-                ActionButton("Relaunch App", Icons.Rounded.Launch, primary = false, onClick = onRelaunchPinned)
-                ActionButton("Test Chime", Icons.Rounded.NotificationsActive, primary = false, onClick = onTestChime)
-                ActionButton("Test TTS", Icons.Rounded.RecordVoiceOver, primary = false, onClick = onTestTts)
-            }
-        }
-
-        // Display & Sleep Card
-        SectionCard(title = "Display & Sleep") {
+        // Exposed Controls + Presets + HA Cleanup
+        SectionCard(title = "Exposed to Home Assistant") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Auto Brightness", color = DbColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
-                    Text("Let Android adapt screen level", color = DbColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(
-                    checked = state.snapshot.autoBrightness,
-                    onCheckedChange = onAutoBrightnessToggle,
-                    colors = titaniumSwitchColors(),
+                Text(
+                    text = "${cfg.exposedControls.size} of ${ExposedControl.ALL_KEYS.size} controls active",
+                    color = DbColors.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                ActionButton(
+                    label = "Cleanup HA",
+                    icon = Icons.Rounded.CleaningServices,
+                    primary = false,
+                    onClick = onCleanupHaEntities,
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            Text("Screen Timeout", color = DbColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            Spacer(modifier = Modifier.height(8.dp))
-
-            val presets = listOf(30 to "30s", 120 to "2m", 300 to "5m", 900 to "15m", 1800 to "30m")
+            Spacer(modifier = Modifier.height(10.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                presets.forEach { (secs, label) ->
-                    val active = state.snapshot.screenTimeoutS == secs
-                    Text(
-                        text = label,
-                        color = if (active) DbColors.OnAccent else DbColors.TextPrimary,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (active) DbColors.PrimaryAccent else DbColors.InactiveTile)
-                            .clickable { onSelectScreenTimeout(secs) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
+                PresetChip(
+                    label = "All",
+                    active = cfg.exposedControls == ExposedControl.ALL_KEYS,
+                    onClick = { onApplyPreset(ExposedControl.ALL_KEYS) },
+                )
+                PresetChip(
+                    label = "Wall Panel",
+                    active = cfg.exposedControls == ExposedControl.WALL_PANEL_KEYS,
+                    onClick = { onApplyPreset(ExposedControl.WALL_PANEL_KEYS) },
+                )
+                PresetChip(
+                    label = "Minimal",
+                    active = cfg.exposedControls == ExposedControl.MINIMAL_KEYS,
+                    onClick = { onApplyPreset(ExposedControl.MINIMAL_KEYS) },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                controls.forEachIndexed { idx, item ->
+                    val exposed = item.key in cfg.exposedControls
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.title,
+                                color = DbColors.TextPrimary,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = item.statusText,
+                                    color = DbColors.TextSecondary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                if (!item.permissionOk && item.permissionLabel != null && item.onGrantPermission != null) {
+                                    Text(
+                                        text = "Needs ${item.permissionLabel}",
+                                        color = DbColors.OnAccent,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(DbColors.PrimaryAccent)
+                                            .clickable(onClick = item.onGrantPermission)
+                                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Switch(
+                            checked = exposed,
+                            onCheckedChange = { onToggleExposedControl(item.key, it) },
+                            colors = titaniumSwitchColors(),
+                        )
+                    }
+                    if (idx < controls.lastIndex) {
+                        HorizontalDivider(color = DbColors.Outline.copy(alpha = 0.25f))
+                    }
                 }
+            }
+        }
+
+        // Diagnostics Card
+        SectionCard(title = "Audio & Alert Diagnostics") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ActionButton("Test Chime", Icons.Rounded.NotificationsActive, primary = false, onClick = onTestChime)
+                ActionButton("Test TTS", Icons.Rounded.RecordVoiceOver, primary = false, onClick = onTestTts)
             }
         }
 
@@ -206,6 +335,24 @@ fun ControlsScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
     }
+}
+
+@Composable
+private fun PresetChip(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = label,
+        color = if (active) DbColors.OnAccent else DbColors.TextPrimary,
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (active) DbColors.PrimaryAccent else DbColors.InactiveTile)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
 }
 
 @Composable
