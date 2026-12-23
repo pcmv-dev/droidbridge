@@ -3,14 +3,20 @@ package com.droidbridge.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,21 +66,21 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
     onSave: (BridgeConfig) -> Unit,
 ) {
-    var pairingUri by remember { mutableStateOf("") }
-    var pairingFeedback by remember { mutableStateOf<String?>(null) }
+    var pairingUri by rememberSaveable { mutableStateOf("") }
+    var pairingFeedback by rememberSaveable { mutableStateOf<String?>(null) }
 
-    var localUrl by remember { mutableStateOf(initialConfig.localHaUrl) }
-    var remoteUrl by remember { mutableStateOf(initialConfig.remoteHaUrl) }
-    var deviceId by remember { mutableStateOf(initialConfig.deviceId) }
-    var deviceName by remember { mutableStateOf(initialConfig.deviceName) }
-    var token by remember { mutableStateOf(initialConfig.token) }
-    var showToken by remember { mutableStateOf(false) }
+    var localUrl by rememberSaveable { mutableStateOf(initialConfig.localHaUrl) }
+    var remoteUrl by rememberSaveable { mutableStateOf(initialConfig.remoteHaUrl) }
+    var deviceId by rememberSaveable { mutableStateOf(initialConfig.deviceId) }
+    var deviceName by rememberSaveable { mutableStateOf(initialConfig.deviceName) }
+    var token by rememberSaveable { mutableStateOf(initialConfig.token) }
+    var showToken by rememberSaveable { mutableStateOf(false) }
 
-    var allowedSsids by remember { mutableStateOf(initialConfig.allowedSsidsCsv) }
-    var pinnedApp by remember { mutableStateOf(initialConfig.pinnedAppPackage) }
-    var localHttpPort by remember { mutableStateOf(initialConfig.localHttpPort.toString()) }
-    var localHttpToken by remember { mutableStateOf(initialConfig.localHttpToken) }
-    var autoStart by remember { mutableStateOf(initialConfig.autoStartOnBoot) }
+    var allowedSsids by rememberSaveable { mutableStateOf(initialConfig.allowedSsidsCsv) }
+    var pinnedApp by rememberSaveable { mutableStateOf(initialConfig.pinnedAppPackage) }
+    var localHttpPort by rememberSaveable { mutableStateOf(initialConfig.localHttpPort.toString()) }
+    var localHttpToken by rememberSaveable { mutableStateOf(initialConfig.localHttpToken) }
+    var autoStart by rememberSaveable { mutableStateOf(initialConfig.autoStartOnBoot) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -86,6 +93,8 @@ fun SettingsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(DbColors.NavBar)
+                        .statusBarsPadding()
+                        .displayCutoutPadding()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -129,14 +138,24 @@ fun SettingsDialog(
                 }
             },
         ) { innerPadding ->
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .navigationBarsPadding()
+                    .displayCutoutPadding()
+                    .imePadding(),
+                contentAlignment = Alignment.TopCenter,
             ) {
+                val isWide = maxWidth >= 600.dp
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (isWide) Modifier.widthIn(max = 760.dp) else Modifier)
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                 // Quick pairing box
                 Column(
                     modifier = Modifier
@@ -180,10 +199,45 @@ fun SettingsDialog(
                     }
                 }
 
-                SettingsField("Local Home Assistant URL", localUrl, { localUrl = it }, "http://10.1.1.25:8123")
-                SettingsField("Remote Home Assistant URL (Optional)", remoteUrl, { remoteUrl = it }, "https://ha.example.com")
-                SettingsField("Device ID (Matches HA Integration)", deviceId, { deviceId = it }, "tab_a9_plus")
-                SettingsField("Device Name", deviceName, { deviceName = it }, "Galaxy Tab A9+")
+                if (isWide) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SettingsField(
+                            "Local Home Assistant URL",
+                            localUrl,
+                            { localUrl = it },
+                            "http://10.1.1.25:8123",
+                            modifier = Modifier.weight(1f),
+                        )
+                        SettingsField(
+                            "Remote Home Assistant URL (Optional)",
+                            remoteUrl,
+                            { remoteUrl = it },
+                            "https://ha.example.com",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SettingsField(
+                            "Device ID (Matches HA Integration)",
+                            deviceId,
+                            { deviceId = it },
+                            "tab_a9_plus",
+                            modifier = Modifier.weight(1f),
+                        )
+                        SettingsField(
+                            "Device Name",
+                            deviceName,
+                            { deviceName = it },
+                            "Galaxy Tab A9+",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                } else {
+                    SettingsField("Local Home Assistant URL", localUrl, { localUrl = it }, "http://10.1.1.25:8123")
+                    SettingsField("Remote Home Assistant URL (Optional)", remoteUrl, { remoteUrl = it }, "https://ha.example.com")
+                    SettingsField("Device ID (Matches HA Integration)", deviceId, { deviceId = it }, "tab_a9_plus")
+                    SettingsField("Device Name", deviceName, { deviceName = it }, "Galaxy Tab A9+")
+                }
 
                 OutlinedTextField(
                     value = token,
@@ -282,6 +336,7 @@ fun SettingsDialog(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     }
@@ -293,6 +348,7 @@ private fun SettingsField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
+    modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(
         value = value,
@@ -301,7 +357,7 @@ private fun SettingsField(
         placeholder = { Text(placeholder) },
         singleLine = true,
         colors = fieldColors(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 

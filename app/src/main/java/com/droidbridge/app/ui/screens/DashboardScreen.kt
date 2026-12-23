@@ -62,7 +62,9 @@ fun DashboardScreen(
 
         if (isWide) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(
@@ -83,16 +85,16 @@ fun DashboardScreen(
                         onReconnect = onReconnect,
                         onRefreshStatus = onRefreshStatus,
                     )
-                    DeviceHealthCard(
-                        snapshot = state.snapshot,
-                        onFixPermissions = onFixPermissions,
-                    )
                 }
 
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    DeviceHealthCard(
+                        snapshot = state.snapshot,
+                        onFixPermissions = onFixPermissions,
+                    )
                     TelemetrySummaryCard(state = state)
                 }
             }

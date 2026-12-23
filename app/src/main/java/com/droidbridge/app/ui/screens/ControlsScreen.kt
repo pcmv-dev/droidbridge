@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -156,14 +157,7 @@ fun ControlsScreen(
         ),
     )
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scroll)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // Exposed Controls + Presets + HA Cleanup
+    val exposedControlsCard: @Composable () -> Unit = {
         SectionCard(title = "Exposed to Home Assistant") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -254,8 +248,9 @@ fun ControlsScreen(
                 }
             }
         }
+    }
 
-        // Diagnostics Card
+    val diagnosticsCard: @Composable () -> Unit = {
         SectionCard(title = "Audio & Alert Diagnostics") {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -265,8 +260,9 @@ fun ControlsScreen(
                 ActionButton("Test TTS", Icons.Rounded.RecordVoiceOver, primary = false, onClick = onTestTts)
             }
         }
+    }
 
-        // Local LAN HTTP Hook Card
+    val localHttpCard: @Composable () -> Unit = {
         SectionCard(title = "Local LAN HTTP Hook") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -319,8 +315,9 @@ fun ControlsScreen(
                 }
             }
         }
+    }
 
-        // Permissions & Readiness Card
+    val permissionsCard: @Composable () -> Unit = {
         SectionCard(title = "Permissions & Readiness") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PermissionRow("Device Admin (Screen Sleep)", perms.deviceAdmin, onGrantDeviceAdmin)
@@ -332,8 +329,48 @@ fun ControlsScreen(
                 PermissionRow("Usage Access (Foreground App · Optional)", perms.usageStats, onGrantUsageStats)
             }
         }
+    }
 
-        Spacer(modifier = Modifier.height(6.dp))
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+    ) {
+        if (maxWidth >= 600.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    exposedControlsCard()
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    permissionsCard()
+                    localHttpCard()
+                    diagnosticsCard()
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                exposedControlsCard()
+                diagnosticsCard()
+                localHttpCard()
+                permissionsCard()
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
     }
 }
 
