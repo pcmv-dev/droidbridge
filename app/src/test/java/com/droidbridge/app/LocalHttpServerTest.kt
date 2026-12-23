@@ -1,6 +1,9 @@
 package com.droidbridge.app
 
 import com.droidbridge.app.net.LocalHttpServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,5 +32,21 @@ class LocalHttpServerTest {
         assertFalse(LocalHttpServer.verifyBearerAuth("Basic abc123secret", "abc123secret"))
         assertFalse(LocalHttpServer.verifyBearerAuth(null, "abc123secret"))
         assertFalse(LocalHttpServer.verifyBearerAuth("Bearer abc", ""))
+    }
+
+    @Test
+    fun `actionHandler supports suspend lambdas for POST routes`() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val server = LocalHttpServer(
+            scope = scope,
+            tokenProvider = { "tok" },
+            statusJsonProvider = { "{}" },
+            actionHandler = { _ ->
+                kotlinx.coroutines.delay(1)
+                true to null
+            },
+        )
+        server.start(0)
+        server.stop()
     }
 }

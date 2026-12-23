@@ -11,9 +11,11 @@ class BootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
             action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
-            val runtime = BridgeRuntime.get(context)
-            if (runtime.configStore.current.autoStartOnBoot) {
-                runCatching { BridgeForegroundService.ensureStarted(context) }
+            runCatching {
+                val runtime = BridgeRuntime.get(context)
+                if (runtime.configStore.current.autoStartOnBoot) {
+                    BridgeForegroundService.ensureStarted(context)
+                }
             }
         }
     }

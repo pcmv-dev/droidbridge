@@ -13,7 +13,6 @@ import com.droidbridge.app.model.ConnectionStatus
 import com.droidbridge.app.model.DeviceMeta
 import com.droidbridge.app.model.DeviceSnapshot
 import com.droidbridge.app.model.PairingPayload
-import com.droidbridge.app.net.CommandExecutionResult
 import com.droidbridge.app.net.HaWebSocketClient
 import com.droidbridge.app.net.LocalHttpServer
 import com.droidbridge.app.net.ProtocolCodec
@@ -99,13 +98,10 @@ class BridgeRuntime private constructor(context: Context) {
             )
         },
         actionHandler = { action ->
-            var out = CommandExecutionResult(false, "Timeout")
-            kotlinx.coroutines.runBlocking {
-                out = when (action) {
-                    "blackout_on" -> controller.execute("set_blackout", mapOf("enabled" to true))
-                    "blackout_off" -> controller.execute("set_blackout", mapOf("enabled" to false))
-                    else -> controller.execute(action, emptyMap())
-                }
+            val out = when (action) {
+                "blackout_on" -> controller.execute("set_blackout", mapOf("enabled" to true))
+                "blackout_off" -> controller.execute("set_blackout", mapOf("enabled" to false))
+                else -> controller.execute(action, emptyMap())
             }
             lastCommandSummary = if (out.ok) "http.$action: ok" else "http.$action: ${out.error ?: "err"}"
             appendLog("LAN", "http.$action", out.ok, out.error)

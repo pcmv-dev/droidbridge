@@ -121,7 +121,7 @@ data class PermissionStatus(
         "screen_wake" to true,
         "screen_sleep" to deviceAdmin,
         "blackout" to overlay,
-        "keep_awake" to true,
+        "keep_awake" to overlay,
         "brightness" to writeSettings,
         "media_volume" to true,
         "dnd" to dndPolicy,

@@ -8,12 +8,14 @@ import com.droidbridge.app.model.DeviceSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -59,6 +61,8 @@ class HaWebSocketClient(
     @Volatile
     private var attemptEpoch: Long = 0L
 
+    private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
+
     @Synchronized
     fun start() {
         if (loopJob?.isActive == true) return
@@ -71,6 +75,7 @@ class HaWebSocketClient(
     fun reconnectNow() {
         attemptEpoch += 1
         closeCurrentSocket("Config or network changed")
+        wakeSignal.trySend(Unit)
     }
 
     @Synchronized
@@ -115,7 +120,7 @@ class HaWebSocketClient(
                     activeTransport = ActiveTransport.OFFLINE,
                     statusDetail = "Configure HA URL & token",
                 )
-                delay(2_500L)
+                awaitWakeOrTimeout(2_500L)
                 continue
             }
 
@@ -131,7 +136,7 @@ class HaWebSocketClient(
                         "Network unavailable"
                     },
                 )
-                delay(2_500L)
+                awaitWakeOrTimeout(2_500L)
                 continue
             }
 
@@ -145,19 +150,24 @@ class HaWebSocketClient(
                 candidateIdx = 0
             } else {
                 val jitter = (0..500).random()
-                delay((backoffMs + jitter).coerceAtMost(30_000L))
+                val wokenEarly = awaitWakeOrTimeout((backoffMs + jitter).coerceAtMost(30_000L))
+                if (wokenEarly) {
+                    backoffMs = 2_000L
+                }
                 backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
             }
         }
     }
+
+    private suspend fun awaitWakeOrTimeout(durationMs: Long): Boolean =
+        withTimeoutOrNull(durationMs) { wakeSignal.receive(); true } != null
 
     private suspend fun openAndHoldConnection(
         cfg: BridgeConfig,
         candidate: CandidateEndpoint,
         epochAtStart: Long,
     ): Boolean {
-        var wasConnected = false
-        var finished = false
+        val hold = HoldState()
         val lock = Any()
 
         connectStartedMs = System.currentTimeMillis()
@@ -179,7 +189,7 @@ class HaWebSocketClient(
                     val rtt = (System.currentTimeMillis() - connectStartedMs).coerceAtLeast(1L)
                     activeSocket = webSocket
                     activeCandidate = candidate
-                    wasConnected = true
+                    hold.wasConnected = true
 
                     val hello = ProtocolCodec.encodeHello(
                         config = cfg,
@@ -216,42 +226,45 @@ class HaWebSocketClient(
                             statusDetail = reason.ifBlank { "Disconnected" },
                         )
                     }
-                    synchronized(lock) { finished = true }
+                    synchronized(lock) { hold.finished = true }
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    if (activeSocket === webSocket) {
+                    val isCurrent = activeSocket === webSocket
+                    if (isCurrent) {
                         activeSocket = null
                         activeCandidate = null
                     }
-                    val detail = when {
-                        response?.code == 401 -> "Auth rejected (401)"
-                        response?.code == 404 -> "Unknown device_id (404)"
-                        else -> t.message ?: "Connection failed"
+                    if (isCurrent || activeSocket == null) {
+                        val detail = when {
+                            response?.code == 401 -> "Auth rejected (401)"
+                            response?.code == 404 -> "Unknown device_id (404)"
+                            else -> t.message ?: "Connection failed"
+                        }
+                        _status.value = ConnectionStatus(
+                            activeTransport = ActiveTransport.OFFLINE,
+                            activeEndpointLabel = candidate.displayHost,
+                            statusDetail = detail,
+                        )
+                        onEventLog("!", "ws_error", false, detail)
                     }
-                    _status.value = ConnectionStatus(
-                        activeTransport = ActiveTransport.OFFLINE,
-                        activeEndpointLabel = candidate.displayHost,
-                        statusDetail = detail,
-                    )
-                    onEventLog("!", "ws_error", false, detail)
-                    synchronized(lock) { finished = true }
+                    synchronized(lock) { hold.finished = true }
                 }
             },
         )
 
         while (scope.isActive) {
             synchronized(lock) {
-                if (finished) return wasConnected
+                if (hold.finished) return hold.wasConnected
             }
             if (epochAtStart != attemptEpoch) {
                 ws.close(1000, "Reconnect requested")
-                return wasConnected
+                return hold.wasConnected
             }
             delay(500L)
         }
         ws.close(1000, "Scope cancelled")
-        return wasConnected
+        return hold.wasConnected
     }
 
     private fun handleIncomingText(
@@ -293,5 +306,11 @@ class HaWebSocketClient(
         activeSocket = null
         activeCandidate = null
         sock?.close(1000, reason)
+    }
+
+    private class HoldState {
+        @Volatile
+        var wasConnected = false
+        var finished = false
     }
 }

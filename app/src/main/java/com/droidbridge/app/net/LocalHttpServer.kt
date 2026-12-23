@@ -21,7 +21,7 @@ class LocalHttpServer(
     private val scope: CoroutineScope,
     private val tokenProvider: () -> String,
     private val statusJsonProvider: () -> String,
-    private val actionHandler: (action: String) -> Pair<Boolean, String?>,
+    private val actionHandler: suspend (action: String) -> Pair<Boolean, String?>,
 ) {
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
@@ -55,7 +55,7 @@ class LocalHttpServer(
         serverSocket = null
     }
 
-    private fun handleClient(client: Socket) {
+    private suspend fun handleClient(client: Socket) {
         client.use { sock ->
             sock.soTimeout = 5000
             val remoteAddr = sock.inetAddress

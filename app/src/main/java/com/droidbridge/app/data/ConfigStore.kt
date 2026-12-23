@@ -3,6 +3,7 @@ package com.droidbridge.app.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.os.UserManager
 import com.droidbridge.app.model.BridgeConfig
 import com.droidbridge.app.model.ExposedControl
 import com.droidbridge.app.model.PairingPayload
@@ -14,8 +15,17 @@ import java.security.SecureRandom
 
 class ConfigStore(context: Context) {
 
+    private val storageContext: Context = context.createDeviceProtectedStorageContext().also { deviceProtected ->
+        val unlocked = runCatching {
+            context.getSystemService(UserManager::class.java)?.isUserUnlocked == true
+        }.getOrDefault(false)
+        if (unlocked) {
+            runCatching { deviceProtected.moveSharedPreferencesFrom(context, PREFS_NAME) }
+        }
+    }
+
     private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        storageContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _config = MutableStateFlow(load())
     val config: StateFlow<BridgeConfig> = _config.asStateFlow()

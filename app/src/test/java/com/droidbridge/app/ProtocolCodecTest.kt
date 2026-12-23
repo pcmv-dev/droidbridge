@@ -47,6 +47,7 @@ class ProtocolCodecTest {
         assertEquals("tab_a9_plus", helloJson.getString("device_id"))
         assertEquals("SM-X210", helloJson.getString("model"))
         assertTrue(helloJson.getJSONObject("capabilities").getBoolean("screen_sleep"))
+        assertTrue(helloJson.getJSONObject("capabilities").getBoolean("keep_awake"))
 
         val snap = DeviceSnapshot(
             screenOn = true,
@@ -70,6 +71,12 @@ class ProtocolCodecTest {
         assertEquals(84, stateJson.getInt("battery_level"))
         assertEquals(65, stateJson.getInt("brightness"))
         assertFalse(stateJson.getBoolean("permission_problem"))
+    }
+
+    @Test
+    fun `keep_awake capability tracks overlay permission`() {
+        assertFalse(PermissionStatus(overlay = false).toCapabilitiesMap()["keep_awake"] ?: true)
+        assertTrue(PermissionStatus(overlay = true).toCapabilitiesMap()["keep_awake"] ?: false)
     }
 
     @Test

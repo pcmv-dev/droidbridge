@@ -21,6 +21,8 @@ import com.droidbridge.app.model.ExposedControl
 import com.droidbridge.app.model.TransportMode
 import com.droidbridge.app.net.CommandExecutionResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -44,6 +46,7 @@ class DeviceController(
     @Volatile
     private var tts: TextToSpeech? = null
     private var ttsReadyDeferred: CompletableDeferred<Boolean>? = null
+    private val ttsMutex = Mutex()
 
     suspend fun execute(action: String, params: Map<String, Any?>): CommandExecutionResult {
         val controlKey = controlKeyForAction(action)
@@ -208,11 +211,7 @@ class DeviceController(
     }
 
     fun shutdown() {
-        runCatching {
-            tts?.stop()
-            tts?.shutdown()
-        }
-        tts = null
+        disposeTts()
     }
 
     private fun setMediaVolumePct(pct: Int) {
@@ -278,22 +277,38 @@ class DeviceController(
     }
 
     private suspend fun ensureTtsReady(): Boolean {
-        if (tts != null && ttsReadyDeferred?.isCompleted == true) {
-            return ttsReadyDeferred?.await() == true
-        }
-        val deferred = CompletableDeferred<Boolean>()
-        ttsReadyDeferred = deferred
-        mainHandler.post {
-            tts = TextToSpeech(context.applicationContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    tts?.language = Locale.getDefault()
-                    deferred.complete(true)
-                } else {
-                    deferred.complete(false)
+        return ttsMutex.withLock {
+            if (tts != null && ttsReadyDeferred?.await() == true) {
+                return@withLock true
+            }
+            disposeTts()
+            val deferred = CompletableDeferred<Boolean>()
+            ttsReadyDeferred = deferred
+            mainHandler.post {
+                tts = TextToSpeech(context.applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        tts?.language = Locale.getDefault()
+                        deferred.complete(true)
+                    } else {
+                        deferred.complete(false)
+                    }
                 }
             }
+            val ready = withTimeoutOrNull(4_000L) { deferred.await() } == true
+            if (!ready) {
+                disposeTts()
+            }
+            ready
         }
-        return withTimeoutOrNull(4_000L) { deferred.await() } ?: false
+    }
+
+    private fun disposeTts() {
+        runCatching {
+            tts?.stop()
+            tts?.shutdown()
+        }
+        tts = null
+        ttsReadyDeferred = null
     }
 
     private fun playChimeTone(tone: String) {
