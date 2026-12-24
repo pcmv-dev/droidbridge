@@ -141,6 +141,11 @@ class DeviceTelemetryCollector(
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
 
+        val locationGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+
         return PermissionStatus(
             deviceAdmin = dpm.isAdminActive(adminComponent),
             writeSettings = Settings.System.canWrite(context),
@@ -149,21 +154,25 @@ class DeviceTelemetryCollector(
             batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName),
             notifications = notifGranted,
             usageStats = hasUsageStatsPermission(),
+            location = locationGranted,
         )
     }
 
     private fun readWifiAndIp(caps: NetworkCapabilities?): Triple<String?, Int?, String?> {
-        val wifiInfo: WifiInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            (caps?.transportInfo as? WifiInfo) ?: @Suppress("DEPRECATION") wifiManager.connectionInfo
+        val transportWifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            caps?.transportInfo as? WifiInfo
         } else {
-            @Suppress("DEPRECATION") wifiManager.connectionInfo
+            null
         }
+        @Suppress("DEPRECATION")
+        val legacyWifi = runCatching { wifiManager.connectionInfo }.getOrNull()
 
-        val rawSsid = wifiInfo?.ssid?.removeSurrounding("\"")
-        val ssid = rawSsid?.takeIf {
-            it.isNotBlank() && !it.equals("<unknown ssid>", ignoreCase = true)
-        }
-        val rssi = wifiInfo?.rssi?.takeIf { it > -127 && it < 0 }
+        val transportSsid = cleanSsid(transportWifi?.ssid)
+        val legacySsid = cleanSsid(legacyWifi?.ssid)
+        val ssid = transportSsid ?: legacySsid
+
+        val rssi = (transportWifi?.rssi?.takeIf { it > -127 && it < 0 })
+            ?: legacyWifi?.rssi?.takeIf { it > -127 && it < 0 }
 
         val active = cm.activeNetwork
         val linkProps = cm.getLinkProperties(active)
@@ -173,6 +182,13 @@ class DeviceTelemetryCollector(
             ?.hostAddress
 
         return Triple(ssid, rssi, ip)
+    }
+
+    private fun cleanSsid(raw: String?): String? {
+        val trimmed = raw?.removeSurrounding("\"")?.trim() ?: return null
+        return trimmed.takeIf {
+            it.isNotBlank() && !it.equals("<unknown ssid>", ignoreCase = true)
+        }
     }
 
     private fun hasUsageStatsPermission(): Boolean {

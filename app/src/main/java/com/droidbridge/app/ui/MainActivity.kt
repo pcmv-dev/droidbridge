@@ -73,6 +73,13 @@ class MainActivity : ComponentActivity() {
         viewModel.refresh()
     }
 
+    private val locationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.refresh()
+        viewModel.reconnectNow()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -88,6 +95,9 @@ class MainActivity : ComponentActivity() {
                 DroidBridgeApp(
                     viewModel = viewModel,
                     onLaunchIntent = { target -> runCatching { startActivity(target) } },
+                    onRequestLocationPermission = {
+                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    },
                 )
             }
         }
@@ -133,6 +143,7 @@ private enum class NavTab(val label: String, val icon: ImageVector) {
 private fun DroidBridgeApp(
     viewModel: DroidBridgeViewModel,
     onLaunchIntent: (Intent) -> Unit,
+    onRequestLocationPermission: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -163,6 +174,7 @@ private fun DroidBridgeApp(
                 onGrantBatteryUnrestricted = { onLaunchIntent(viewModel.openBatteryOptimizationIntent()) },
                 onGrantNotifications = { onLaunchIntent(viewModel.openNotificationSettingsIntent()) },
                 onGrantUsageStats = { onLaunchIntent(viewModel.openUsageAccessIntent()) },
+                onGrantLocation = onRequestLocationPermission,
             )
 
             NavTab.LOG -> LogScreen(

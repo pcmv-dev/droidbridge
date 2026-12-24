@@ -101,6 +101,7 @@ data class PermissionStatus(
     val batteryUnrestricted: Boolean = false,
     val notifications: Boolean = false,
     val usageStats: Boolean = false,
+    val location: Boolean = false,
 ) {
     val requiredGrantedCount: Int
         get() = listOf(
@@ -139,6 +140,7 @@ data class PermissionStatus(
         "battery_unrestricted" to batteryUnrestricted,
         "notifications" to notifications,
         "usage_stats" to usageStats,
+        "location" to location,
     )
 }
 

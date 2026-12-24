@@ -75,6 +75,7 @@ fun ControlsScreen(
     onGrantBatteryUnrestricted: () -> Unit,
     onGrantNotifications: () -> Unit,
     onGrantUsageStats: () -> Unit,
+    onGrantLocation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scroll = rememberScrollState()
@@ -326,6 +327,7 @@ fun ControlsScreen(
                 PermissionRow("Do Not Disturb Access", perms.dndPolicy, onGrantDndPolicy)
                 PermissionRow("Battery Unrestricted (No Doze)", perms.batteryUnrestricted, onGrantBatteryUnrestricted)
                 PermissionRow("Notifications", perms.notifications, onGrantNotifications)
+                PermissionRow("Location (Wi-Fi SSID)", perms.location, onGrantLocation)
                 PermissionRow("Usage Access (Foreground App · Optional)", perms.usageStats, onGrantUsageStats)
             }
         }
