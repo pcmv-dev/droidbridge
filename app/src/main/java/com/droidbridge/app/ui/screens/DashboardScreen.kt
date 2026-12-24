@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.droidbridge.app.BuildConfig
 import com.droidbridge.app.model.ExposedControl
 import com.droidbridge.app.model.TransportMode
 import com.droidbridge.app.ui.DroidBridgeUiState
@@ -233,6 +234,11 @@ private fun TelemetrySummaryCard(state: DroidBridgeUiState) {
         TelemetryRow(
             "Last Command",
             state.logs.firstOrNull()?.let { "${it.action} (${if (it.ok) "ok" else "err"})" } ?: "none",
+            mono = true,
+        )
+        TelemetryRow(
+            "App Version",
+            "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             mono = true,
         )
     }

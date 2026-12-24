@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.droidbridge.app.BuildConfig
 import com.droidbridge.app.model.BridgeConfig
 import com.droidbridge.app.net.ProtocolCodec
 import com.droidbridge.app.ui.theme.DbColors
@@ -380,6 +381,12 @@ fun SettingsDialog(
                         ),
                     )
                 }
+
+                Text(
+                    text = "DroidBridge v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    color = DbColors.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
                 }
