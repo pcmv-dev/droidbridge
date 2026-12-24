@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.ReceiptLong
@@ -209,7 +210,10 @@ private fun DroidBridgeApp(
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        HorizontalDivider(color = DbColors.Outline.copy(alpha = 0.25f))
+                        HorizontalDivider(
+                            modifier = Modifier.width(40.dp),
+                            color = DbColors.Outline.copy(alpha = 0.25f),
+                        )
                     },
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
