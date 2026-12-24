@@ -1,10 +1,13 @@
 package com.droidbridge.app.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -23,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -58,7 +63,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.droidbridge.app.model.BridgeConfig
 import com.droidbridge.app.net.ProtocolCodec
 import com.droidbridge.app.ui.theme.DbColors
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
     initialConfig: BridgeConfig,
@@ -81,6 +89,21 @@ fun SettingsDialog(
     var localHttpPort by rememberSaveable { mutableStateOf(initialConfig.localHttpPort.toString()) }
     var localHttpToken by rememberSaveable { mutableStateOf(initialConfig.localHttpToken) }
     var autoStart by rememberSaveable { mutableStateOf(initialConfig.autoStartOnBoot) }
+
+    val qrLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents ?: return@rememberLauncherForActivityResult
+        pairingUri = contents
+        val parsed = ProtocolCodec.parsePairingUri(contents)
+        if (parsed == null) {
+            pairingFeedback = "Invalid pairing QR code"
+        } else {
+            deviceId = parsed.deviceId
+            token = parsed.token
+            parsed.localUrl?.let { localUrl = it }
+            parsed.remoteUrl?.let { remoteUrl = it }
+            pairingFeedback = "Scanned pairing for ${parsed.deviceId}"
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -174,7 +197,10 @@ fun SettingsDialog(
                         colors = fieldColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         OutlinedButton(
                             onClick = {
                                 val parsed = ProtocolCodec.parsePairingUri(pairingUri)
@@ -192,10 +218,30 @@ fun SettingsDialog(
                         ) {
                             Text("Apply Pairing URI", color = DbColors.TextPrimary)
                         }
-                        pairingFeedback?.let { msg ->
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(msg, color = DbColors.StatusOk, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = {
+                                qrLauncher.launch(
+                                    ScanOptions()
+                                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                        .setPrompt("Scan DroidBridge pairing QR code")
+                                        .setBeepEnabled(false)
+                                        .setOrientationLocked(false),
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.QrCodeScanner,
+                                contentDescription = null,
+                                tint = DbColors.TextPrimary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Scan QR", color = DbColors.TextPrimary)
                         }
+                    }
+                    pairingFeedback?.let { msg ->
+                        Text(msg, color = DbColors.StatusOk, style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
