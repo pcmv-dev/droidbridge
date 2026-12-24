@@ -5,16 +5,17 @@ import com.droidbridge.app.model.BridgeConfig
 import com.droidbridge.app.model.ConnectionStatus
 import com.droidbridge.app.model.DeviceMeta
 import com.droidbridge.app.model.DeviceSnapshot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -63,6 +64,12 @@ class HaWebSocketClient(
 
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
 
+    @Volatile
+    private var lastLoggedFailureDetail: String? = null
+
+    val isConnected: Boolean
+        get() = activeSocket != null
+
     @Synchronized
     fun start() {
         if (loopJob?.isActive == true) return
@@ -74,6 +81,7 @@ class HaWebSocketClient(
     @Synchronized
     fun reconnectNow() {
         attemptEpoch += 1
+        lastLoggedFailureDetail = null
         closeCurrentSocket("Config or network changed")
         wakeSignal.trySend(Unit)
     }
@@ -120,7 +128,9 @@ class HaWebSocketClient(
                     activeTransport = ActiveTransport.OFFLINE,
                     statusDetail = "Configure HA URL & token",
                 )
-                awaitWakeOrTimeout(2_500L)
+                // Sleep until config changes instead of polling.
+                wakeSignal.receive()
+                backoffMs = 2_000L
                 continue
             }
 
@@ -136,7 +146,9 @@ class HaWebSocketClient(
                         "Network unavailable"
                     },
                 )
-                awaitWakeOrTimeout(2_500L)
+                // Rely on ConnectivityManager callbacks / config updates; safety check every 60s.
+                awaitWakeOrTimeout(60_000L)
+                backoffMs = 2_000L
                 continue
             }
 
@@ -148,13 +160,15 @@ class HaWebSocketClient(
             if (connected) {
                 backoffMs = 2_000L
                 candidateIdx = 0
+                lastLoggedFailureDetail = null
             } else {
                 val jitter = (0..500).random()
-                val wokenEarly = awaitWakeOrTimeout((backoffMs + jitter).coerceAtMost(30_000L))
-                if (wokenEarly) {
-                    backoffMs = 2_000L
+                val wokenEarly = awaitWakeOrTimeout((backoffMs + jitter).coerceAtMost(300_000L))
+                backoffMs = if (wokenEarly) {
+                    2_000L
+                } else {
+                    (backoffMs * 2).coerceAtMost(300_000L)
                 }
-                backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
             }
         }
     }
@@ -168,7 +182,6 @@ class HaWebSocketClient(
         epochAtStart: Long,
     ): Boolean {
         val hold = HoldState()
-        val lock = Any()
 
         connectStartedMs = System.currentTimeMillis()
         _status.value = ConnectionStatus(
@@ -190,6 +203,7 @@ class HaWebSocketClient(
                     activeSocket = webSocket
                     activeCandidate = candidate
                     hold.wasConnected = true
+                    lastLoggedFailureDetail = null
 
                     val hello = ProtocolCodec.encodeHello(
                         config = cfg,
@@ -226,7 +240,7 @@ class HaWebSocketClient(
                             statusDetail = reason.ifBlank { "Disconnected" },
                         )
                     }
-                    synchronized(lock) { hold.finished = true }
+                    hold.done.complete(Unit)
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -246,24 +260,30 @@ class HaWebSocketClient(
                             activeEndpointLabel = candidate.displayHost,
                             statusDetail = detail,
                         )
-                        onEventLog("!", "ws_error", false, detail)
+                        if (detail != lastLoggedFailureDetail) {
+                            lastLoggedFailureDetail = detail
+                            onEventLog("!", "ws_error", false, detail)
+                        }
                     }
-                    synchronized(lock) { hold.finished = true }
+                    hold.done.complete(Unit)
                 }
             },
         )
 
-        while (scope.isActive) {
-            synchronized(lock) {
-                if (hold.finished) return hold.wasConnected
-            }
+        // Suspend without polling until socket closes/fails or reconnect is requested.
+        while (scope.isActive && !hold.done.isCompleted) {
             if (epochAtStart != attemptEpoch) {
                 ws.close(1000, "Reconnect requested")
                 return hold.wasConnected
             }
-            delay(500L)
+            select<Unit> {
+                hold.done.onAwait {}
+                wakeSignal.onReceive {}
+            }
         }
-        ws.close(1000, "Scope cancelled")
+        if (!hold.done.isCompleted) {
+            ws.close(1000, "Scope cancelled")
+        }
         return hold.wasConnected
     }
 
@@ -311,6 +331,6 @@ class HaWebSocketClient(
     private class HoldState {
         @Volatile
         var wasConnected = false
-        var finished = false
+        val done = CompletableDeferred<Unit>()
     }
 }

@@ -138,6 +138,7 @@ class BridgeRuntime private constructor(context: Context) {
     }
 
     fun pushStateNow() {
+        if (!wsClient.isConnected) return
         scope.launch {
             refreshSnapshot()
             wsClient.pushState()

@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -94,6 +95,12 @@ class BridgeForegroundService : Service() {
         val netCb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 runtime.reconnectNow()
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                if (!runtime.wsClient.isConnected) {
+                    runtime.reconnectNow()
+                }
             }
 
             override fun onLost(network: Network) {
