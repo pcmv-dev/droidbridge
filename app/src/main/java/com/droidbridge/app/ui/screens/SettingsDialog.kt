@@ -85,7 +85,6 @@ fun SettingsDialog(
     var token by rememberSaveable { mutableStateOf(initialConfig.token) }
     var showToken by rememberSaveable { mutableStateOf(false) }
 
-    var allowedSsids by rememberSaveable { mutableStateOf(initialConfig.allowedSsidsCsv) }
     var pinnedApp by rememberSaveable { mutableStateOf(initialConfig.pinnedAppPackage) }
     var localHttpPort by rememberSaveable { mutableStateOf(initialConfig.localHttpPort.toString()) }
     var localHttpToken by rememberSaveable { mutableStateOf(initialConfig.localHttpToken) }
@@ -142,7 +141,6 @@ fun SettingsDialog(
                                     deviceId = deviceId.trim(),
                                     deviceName = deviceName.trim(),
                                     token = token.trim(),
-                                    allowedSsidsCsv = allowedSsids.trim(),
                                     pinnedAppPackage = pinnedApp.trim(),
                                     localHttpPort = localHttpPort.toIntOrNull() ?: 8771,
                                     localHttpToken = localHttpToken.trim(),
@@ -305,12 +303,6 @@ fun SettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                SettingsField(
-                    "Allowed Home SSIDs (Optional CSV; blank = any Wi-Fi)",
-                    allowedSsids,
-                    { allowedSsids = it },
-                    "HomeWiFi,HomeWiFi5G",
-                )
                 SettingsField("Pinned Panel App Package", pinnedApp, { pinnedApp = it }, "net.oxog.phonebox.deskpanel")
                 if (installedApps.isNotEmpty()) {
                     var appMenuExpanded by remember { mutableStateOf(false) }

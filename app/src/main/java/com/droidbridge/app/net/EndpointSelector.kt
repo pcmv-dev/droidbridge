@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets
 data class NetworkContext(
     val isWifiOrEthernet: Boolean,
     val isCellular: Boolean,
-    val currentSsid: String?,
     val isPrivateLanIp: Boolean,
 )
 
@@ -66,11 +65,7 @@ object EndpointSelector {
         val localWs = toWebSocketUrl(config.localHaUrl, config.deviceId)
         val remoteWs = toWebSocketUrl(config.remoteHaUrl, config.deviceId)
 
-        val allowedSsids = config.allowedSsids
-        val ssidAllowed = allowedSsids.isEmpty() ||
-            (network.currentSsid != null && allowedSsids.any { it.equals(network.currentSsid, ignoreCase = true) })
-
-        val lanEligible = network.isWifiOrEthernet && !network.isCellular && ssidAllowed
+        val lanEligible = network.isWifiOrEthernet && !network.isCellular
 
         return when (config.transportMode) {
             TransportMode.LAN_ONLY -> {

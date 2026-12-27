@@ -73,7 +73,6 @@ data class BridgeConfig(
     val localHaUrl: String = "http://10.1.1.25:8123",
     val remoteHaUrl: String = "",
     val transportMode: TransportMode = TransportMode.LAN_ONLY,
-    val allowedSsidsCsv: String = "",
     val pinnedAppPackage: String = "net.oxog.phonebox.deskpanel",
     val localHttpEnabled: Boolean = true,
     val localHttpPort: Int = 8771,
@@ -81,12 +80,6 @@ data class BridgeConfig(
     val autoStartOnBoot: Boolean = true,
     val exposedControls: Set<String> = ExposedControl.ALL_KEYS,
 ) {
-    val allowedSsids: List<String>
-        get() = allowedSsidsCsv
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-
     val isHaConfigured: Boolean
         get() = deviceId.isNotBlank() &&
             token.isNotBlank() &&

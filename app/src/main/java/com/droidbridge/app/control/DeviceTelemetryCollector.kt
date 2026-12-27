@@ -51,12 +51,11 @@ class DeviceTelemetryCollector(
         val isWifiOrEth = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ||
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
         val isCellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
-        val (ssid, _, ip) = readWifiAndIp(caps)
+        val (_, _, ip) = readWifiAndIp(caps)
         val isPrivateIp = ip != null && isPrivateIpString(ip)
         return NetworkContext(
             isWifiOrEthernet = isWifiOrEth,
             isCellular = isCellular,
-            currentSsid = ssid,
             isPrivateLanIp = isPrivateIp,
         )
     }

@@ -56,7 +56,6 @@ class ConfigStore(context: Context) {
             localHaUrl = prefs.getString(KEY_LOCAL_HA_URL, "http://10.1.1.25:8123").orEmpty(),
             remoteHaUrl = prefs.getString(KEY_REMOTE_HA_URL, "").orEmpty(),
             transportMode = TransportMode.fromWire(prefs.getString(KEY_TRANSPORT_MODE, TransportMode.LAN_ONLY.wireValue)),
-            allowedSsidsCsv = prefs.getString(KEY_ALLOWED_SSIDS, "").orEmpty(),
             pinnedAppPackage = prefs.getString(KEY_PINNED_APP, "net.oxog.phonebox.deskpanel").orEmpty(),
             localHttpEnabled = prefs.getBoolean(KEY_LOCAL_HTTP_ENABLED, true),
             localHttpPort = prefs.getInt(KEY_LOCAL_HTTP_PORT, 8771),
@@ -80,7 +79,6 @@ class ConfigStore(context: Context) {
             .putString(KEY_LOCAL_HA_URL, next.localHaUrl.trim())
             .putString(KEY_REMOTE_HA_URL, next.remoteHaUrl.trim())
             .putString(KEY_TRANSPORT_MODE, next.transportMode.wireValue)
-            .putString(KEY_ALLOWED_SSIDS, next.allowedSsidsCsv.trim())
             .putString(KEY_PINNED_APP, next.pinnedAppPackage.trim())
             .putBoolean(KEY_LOCAL_HTTP_ENABLED, next.localHttpEnabled)
             .putInt(KEY_LOCAL_HTTP_PORT, next.localHttpPort)
@@ -111,7 +109,6 @@ class ConfigStore(context: Context) {
         private const val KEY_LOCAL_HA_URL = "local_ha_url"
         private const val KEY_REMOTE_HA_URL = "remote_ha_url"
         private const val KEY_TRANSPORT_MODE = "transport_mode"
-        private const val KEY_ALLOWED_SSIDS = "allowed_ssids"
         private const val KEY_PINNED_APP = "pinned_app"
         private const val KEY_LOCAL_HTTP_ENABLED = "local_http_enabled"
         private const val KEY_LOCAL_HTTP_PORT = "local_http_port"
