@@ -320,7 +320,7 @@ private fun DroidBridgeApp(
     }
 
     if (showSettings) {
-        val installedApps by produceState<List<Pair<String, String>>>(
+        val installedApps by produceState<List<com.droidbridge.app.model.LaunchableApp>>(
             initialValue = emptyList(),
             key1 = showSettings,
         ) {

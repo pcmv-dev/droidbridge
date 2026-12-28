@@ -56,7 +56,7 @@ class ConfigStore(context: Context) {
             localHaUrl = prefs.getString(KEY_LOCAL_HA_URL, "http://10.1.1.25:8123").orEmpty(),
             remoteHaUrl = prefs.getString(KEY_REMOTE_HA_URL, "").orEmpty(),
             transportMode = TransportMode.fromWire(prefs.getString(KEY_TRANSPORT_MODE, TransportMode.LAN_ONLY.wireValue)),
-            pinnedAppPackage = prefs.getString(KEY_PINNED_APP, "net.oxog.phonebox.deskpanel").orEmpty(),
+            pinnedAppPackage = prefs.getString(KEY_PINNED_APP, "").orEmpty(),
             localHttpEnabled = prefs.getBoolean(KEY_LOCAL_HTTP_ENABLED, true),
             localHttpPort = prefs.getInt(KEY_LOCAL_HTTP_PORT, 8771),
             localHttpToken = httpToken,

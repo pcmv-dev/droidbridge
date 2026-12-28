@@ -36,17 +36,20 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.droidbridge.app.model.ExposedControl
 import com.droidbridge.app.ui.DroidBridgeUiState
+import com.droidbridge.app.ui.resolvePinnedAppLabel
 import com.droidbridge.app.ui.theme.DbColors
 
 private data class ControlSpec(
@@ -149,7 +152,7 @@ fun ControlsScreen(
         ControlSpec(
             key = ExposedControl.APP_LAUNCH,
             title = "Pinned App Launch",
-            statusText = cfg.pinnedAppPackage.ifBlank { "Not set" },
+            statusText = resolvePinnedAppLabel(LocalContext.current, cfg.pinnedAppPackage),
         ),
         ControlSpec(
             key = ExposedControl.TRANSPORT_MODE,

@@ -33,6 +33,7 @@ class WakeTrampolineActivity : Activity() {
         km?.requestDismissKeyguard(this, null)
 
         val pkg = intent.getStringExtra(EXTRA_LAUNCH_PACKAGE).orEmpty().trim()
+        val launchHome = intent.getBooleanExtra(EXTRA_LAUNCH_HOME, false)
         if (pkg.isNotEmpty()) {
             val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
             if (launchIntent != null) {
@@ -43,6 +44,8 @@ class WakeTrampolineActivity : Activity() {
                 )
                 runCatching { startActivity(launchIntent) }
             }
+        } else if (launchHome) {
+            runCatching { startActivity(defaultLauncherIntent()) }
         }
 
         finish()
@@ -56,8 +59,23 @@ class WakeTrampolineActivity : Activity() {
 
     companion object {
         const val EXTRA_LAUNCH_PACKAGE = "launch_package"
+        const val EXTRA_LAUNCH_HOME = "launch_home"
 
-        fun wakeAndOptionallyLaunch(context: Context, launchPackage: String?) {
+        fun defaultLauncherIntent(): Intent {
+            return Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED,
+                )
+            }
+        }
+
+        fun wakeAndOptionallyLaunch(
+            context: Context,
+            launchPackage: String?,
+            launchHome: Boolean = false,
+        ) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             val previousFilter = if (nm != null &&
                 nm.isNotificationPolicyAccessGranted &&
@@ -99,6 +117,8 @@ class WakeTrampolineActivity : Activity() {
                 )
                 if (!launchPackage.isNullOrBlank()) {
                     putExtra(EXTRA_LAUNCH_PACKAGE, launchPackage.trim())
+                } else if (launchHome) {
+                    putExtra(EXTRA_LAUNCH_HOME, true)
                 }
             }
             runCatching { context.startActivity(intent) }

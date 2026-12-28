@@ -56,8 +56,12 @@ class DeviceController(
         return when (action) {
             "screen_wake" -> {
                 val launchPinned = asBool(params["launch_pinned"], default = true)
-                val pkg = if (launchPinned) configStore.current.pinnedAppPackage else null
-                WakeTrampolineActivity.wakeAndOptionallyLaunch(context, pkg)
+                val pkg = configStore.current.pinnedAppPackage.trim()
+                WakeTrampolineActivity.wakeAndOptionallyLaunch(
+                    context = context,
+                    launchPackage = if (launchPinned && pkg.isNotEmpty()) pkg else null,
+                    launchHome = launchPinned && pkg.isEmpty(),
+                )
                 CommandExecutionResult(true)
             }
 
@@ -237,7 +241,12 @@ class DeviceController(
         val targetPkg = packageName?.trim().takeIf { !it.isNullOrEmpty() }
             ?: configStore.current.pinnedAppPackage.trim()
         if (targetPkg.isEmpty()) {
-            return CommandExecutionResult(false, "No pinned app package configured")
+            return runCatching {
+                context.startActivity(WakeTrampolineActivity.defaultLauncherIntent())
+                CommandExecutionResult(true)
+            }.getOrElse { err ->
+                CommandExecutionResult(false, err.message ?: "Failed to launch default launcher")
+            }
         }
 
         val launchIntent = context.packageManager.getLaunchIntentForPackage(targetPkg)

@@ -66,6 +66,12 @@ object ExposedControl {
     )
 }
 
+data class LaunchableApp(
+    val label: String,
+    val packageName: String,
+    val isSystemApp: Boolean,
+)
+
 data class BridgeConfig(
     val deviceId: String = "",
     val deviceName: String = "",
@@ -73,7 +79,7 @@ data class BridgeConfig(
     val localHaUrl: String = "http://10.1.1.25:8123",
     val remoteHaUrl: String = "",
     val transportMode: TransportMode = TransportMode.LAN_ONLY,
-    val pinnedAppPackage: String = "net.oxog.phonebox.deskpanel",
+    val pinnedAppPackage: String = "",
     val localHttpEnabled: Boolean = true,
     val localHttpPort: Int = 8771,
     val localHttpToken: String = "",

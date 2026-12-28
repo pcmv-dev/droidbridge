@@ -3,7 +3,9 @@ package com.droidbridge.app.ui
 import android.app.Application
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -14,6 +16,7 @@ import com.droidbridge.app.model.BridgeConfig
 import com.droidbridge.app.model.CommandLogEntry
 import com.droidbridge.app.model.ConnectionStatus
 import com.droidbridge.app.model.DeviceSnapshot
+import com.droidbridge.app.model.LaunchableApp
 import com.droidbridge.app.model.TransportMode
 import com.droidbridge.app.net.ProtocolCodec
 import com.droidbridge.app.service.BridgeRuntime
@@ -142,17 +145,19 @@ class DroidBridgeViewModel(application: Application) : AndroidViewModel(applicat
         runtime.requestHaEntityCleanup()
     }
 
-    fun loadInstalledLauncherApps(): List<Pair<String, String>> {
+    fun loadInstalledLauncherApps(): List<LaunchableApp> {
         val pm = getApplication<Application>().packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return pm.queryIntentActivities(intent, 0)
             .mapNotNull { info ->
-                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                val activityInfo = info.activityInfo ?: return@mapNotNull null
+                val pkg = activityInfo.packageName ?: return@mapNotNull null
                 val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
-                label to pkg
+                val isSystemApp = (activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                LaunchableApp(label = label, packageName = pkg, isSystemApp = isSystemApp)
             }
-            .distinctBy { it.second }
-            .sortedBy { it.first.lowercase() }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
     }
 
     fun saveSettings(updated: BridgeConfig) {
@@ -224,4 +229,14 @@ class DroidBridgeViewModel(application: Application) : AndroidViewModel(applicat
     fun openUsageAccessIntent(): Intent {
         return Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
     }
+}
+
+fun resolvePinnedAppLabel(context: Context, packageName: String): String {
+    val pkg = packageName.trim()
+    if (pkg.isEmpty()) return "Default Launcher"
+    val pm = context.packageManager
+    return runCatching {
+        val info = pm.getApplicationInfo(pkg, 0)
+        pm.getApplicationLabel(info).toString().trim().ifEmpty { pkg }
+    }.getOrDefault(pkg)
 }
